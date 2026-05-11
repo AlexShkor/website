@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simbiot — Autopilot for Business</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #0a0a0f;
+            --surface: #12121a;
+            --border: rgba(255,255,255,0.06);
+            --text: #e8e8ed;
+            --text-muted: #8888a0;
+            --accent: #7c5cfc;
+            --accent-light: #a78bfa;
+            --glow: rgba(124,92,252,0.15);
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* Noise texture */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        /* Glow orbs */
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .orb-1 { width: 600px; height: 600px; background: rgba(124,92,252,0.08); top: -200px; right: -200px; }
+        .orb-2 { width: 500px; height: 500px; background: rgba(59,130,246,0.06); bottom: -150px; left: -150px; }
+
+        /* Nav */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(20px);
+            background: rgba(10,10,15,0.7);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo {
+            font-size: 1.4rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-links { display: flex; gap: 32px; }
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+        .nav-links a:hover { color: var(--text); }
+
+        .btn {
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s;
+            cursor: pointer;
+            border: none;
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 0 30px var(--glow);
+        }
+        .btn-primary:hover {
+            background: var(--accent-light);
+            box-shadow: 0 0 50px var(--glow);
+        }
+        .btn-ghost {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        .btn-ghost:hover { border-color: var(--accent); }
+
+        /* Hero */
+        .hero {
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 120px 24px 80px;
+            z-index: 1;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 16px;
+            border-radius: 100px;
+            background: rgba(124,92,252,0.1);
+            border: 1px solid rgba(124,92,252,0.2);
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--accent-light);
+            margin-bottom: 32px;
+        }
+        .hero-badge .dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        h1 {
+            font-size: clamp(3rem, 7vw, 5.5rem);
+            font-weight: 900;
+            line-height: 1.05;
+            letter-spacing: -2px;
+            margin-bottom: 24px;
+        }
+        h1 .gradient {
+            background: linear-gradient(135deg, var(--accent), #3b82f6, var(--accent-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-sub {
+            font-size: clamp(1.1rem, 2vw, 1.35rem);
+            color: var(--text-muted);
+            max-width: 600px;
+            margin-bottom: 48px;
+            font-weight: 400;
+        }
+
+        .hero-buttons { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+
+        /* Terminal demo */
+        .terminal-wrap {
+            margin-top: 80px;
+            width: 100%;
+            max-width: 720px;
+        }
+        .terminal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 40px 100px rgba(0,0,0,0.5);
+        }
+        .terminal-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.02);
+            border-bottom: 1px solid var(--border);
+        }
+        .terminal-dot { width: 10px; height: 10px; border-radius: 50%; }
+        .terminal-dot.r { background: #ff5f57; }
+        .terminal-dot.y { background: #febc2e; }
+        .terminal-dot.g { background: #28c840; }
+        .terminal-body {
+            padding: 20px;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.85rem;
+            line-height: 1.8;
+        }
+        .t-line { display: flex; gap: 8px; }
+        .t-prompt { color: var(--accent); }
+        .t-cmd { color: var(--text); }
+        .t-output { color: var(--text-muted); padding-left: 20px; }
+        .t-success { color: #28c840; }
+        .t-anim { opacity: 0; animation: fadeIn 0.5s forwards; }
+        .t-anim:nth-child(1) { animation-delay: 0.3s; }
+        .t-anim:nth-child(2) { animation-delay: 0.8s; }
+        .t-anim:nth-child(3) { animation-delay: 1.3s; }
+        .t-anim:nth-child(4) { animation-delay: 1.8s; }
+        .t-anim:nth-child(5) { animation-delay: 2.3s; }
+        .t-anim:nth-child(6) { animation-delay: 2.8s; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Sections */
+        section {
+            position: relative;
+            z-index: 1;
+            padding: 120px 24px;
+        }
+
+        .container { max-width: 1100px; margin: 0 auto; }
+
+        .section-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--accent);
+            margin-bottom: 16px;
+        }
+
+        h2 {
+            font-size: clamp(2rem, 4vw, 3rem);
+            font-weight: 800;
+            letter-spacing: -1px;
+            margin-bottom: 20px;
+        }
+
+        .section-sub {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            max-width: 560px;
+            margin-bottom: 64px;
+        }
+
+        /* Features grid */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+        }
+
+        .feature-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+            transition: all 0.3s;
+        }
+        .feature-card:hover {
+            border-color: rgba(124,92,252,0.3);
+            box-shadow: 0 0 40px var(--glow);
+            transform: translateY(-4px);
+        }
+
+        .feature-icon {
+            width: 48px; height: 48px;
+            border-radius: 12px;
+            background: rgba(124,92,252,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+        }
+
+        .feature-card h3 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        .feature-card p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        /* How it works */
+        .steps {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+        .step {
+            display: flex;
+            gap: 32px;
+            padding: 40px 0;
+            border-bottom: 1px solid var(--border);
+            align-items: flex-start;
+        }
+        .step:last-child { border-bottom: none; }
+
+        .step-num {
+            font-size: 3rem;
+            font-weight: 900;
+            color: rgba(124,92,252,0.2);
+            min-width: 80px;
+        }
+        .step h3 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .step p { color: var(--text-muted); font-size: 1rem; }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 24px;
+            text-align: center;
+        }
+        .stat-num {
+            font-size: 3rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .stat-label {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 4px;
+        }
+
+        /* CTA */
+        .cta {
+            text-align: center;
+            padding: 120px 24px;
+            position: relative;
+            z-index: 1;
+        }
+        .cta-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 80px 40px;
+            max-width: 700px;
+            margin: 0 auto;
+            position: relative;
+            overflow: hidden;
+        }
+        .cta-box::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at top, var(--glow), transparent 70%);
+        }
+        .cta-box h2 { position: relative; z-index: 1; }
+        .cta-box p {
+            position: relative;
+            z-index: 1;
+            color: var(--text-muted);
+            margin: 16px 0 40px;
+            font-size: 1.1rem;
+        }
+        .cta-box .btn { position: relative; z-index: 1; }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 40px 24px;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border);
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            nav { padding: 16px 20px; }
+            .nav-links { display: none; }
+            .step { flex-direction: column; gap: 16px; }
+            .step-num { font-size: 2rem; min-width: auto; }
+            .terminal-body { font-size: 0.75rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<nav>
+    <div class="logo">SIMBIOT</div>
+    <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#stats">Results</a>
+    </div>
+    <a href="#cta" class="btn btn-primary">Get Early Access</a>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+    <div class="hero-badge">
+        <span class="dot"></span>
+        Building in public
+    </div>
+    <h1>
+        Your company,<br>
+        <span class="gradient">on autopilot.</span>
+    </h1>
+    <p class="hero-sub">
+        Infrastructure for fully autonomous companies managed by AI.
+        One founder. Zero middle management. Infinite scale.
+    </p>
+    <div class="hero-buttons">
+        <a href="#cta" class="btn btn-primary">Join Waitlist</a>
+        <a href="#how" class="btn btn-ghost">See how it works</a>
+    </div>
+
+    <div class="terminal-wrap">
+        <div class="terminal">
+            <div class="terminal-header">
+                <div class="terminal-dot r"></div>
+                <div class="terminal-dot y"></div>
+                <div class="terminal-dot g"></div>
+            </div>
+            <div class="terminal-body">
+                <div class="t-line t-anim">
+                    <span class="t-prompt">$</span>
+                    <span class="t-cmd">simbiot deploy --company "my-startup"</span>
+                </div>
+                <div class="t-output t-anim">
+                    ✓ Marketing agent: running<br>
+                    ✓ Finance agent: running<br>
+                    ✓ Support agent: running<br>
+                    ✓ Analytics agent: running
+                </div>
+                <div class="t-line t-anim">
+                    <span class="t-prompt">$</span>
+                    <span class="t-cmd">simbiot status</span>
+                </div>
+                <div class="t-output t-anim t-success">
+                    ▸ All systems nominal<br>
+                    ▸ Revenue: +12.4% this week<br>
+                    ▸ Tickets resolved: 847/850<br>
+                    ▸ Burn rate: -34% vs last month
+                </div>
+                <div class="t-line t-anim">
+                    <span class="t-prompt">$</span>
+                    <span class="t-cmd">echo "What do I do?"</span>
+                </div>
+                <div class="t-output t-anim">
+                    Set strategy. That's it.
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Features -->
+<section id="features">
+    <div class="container">
+        <div class="section-label">Features</div>
+        <h2>Not another tool.<br>An operating system.</h2>
+        <p class="section-sub">
+            Simbiot doesn't help you work. It works for you.
+            AI agents handle operations while you focus on vision.
+        </p>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">🤖</div>
+                <h3>AI Agent Swarm</h3>
+                <p>Digital twins of you across every channel — comms, finance, support, sales. They learn your style and make decisions like you would.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">⚡</div>
+                <h3>Autonomous Workflows</h3>
+                <p>Marketing, accounting, hiring, analytics — fully automated. No human-in-the-loop required. Runs 24/7 without coffee breaks.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🔗</div>
+                <h3>Native Crypto Rails</h3>
+                <p>On-chain payments, DAO governance, transparent treasury. Built for the internet economy, not legacy banking.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🧬</div>
+                <h3>Self-Improving</h3>
+                <p>Every decision feeds back into the system. Your company gets smarter with each iteration. Compounding intelligence.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📡</div>
+                <h3>Multi-Channel Presence</h3>
+                <p>Telegram, Discord, email, web — your AI operates everywhere simultaneously. Never miss a signal.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🛡️</div>
+                <h3>Human Override</h3>
+                <p>Full control when you want it. Set guardrails, approve high-stakes decisions, steer the ship. Autopilot, not abdication.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- How it works -->
+<section id="how" style="background: var(--surface);">
+    <div class="container">
+        <div class="section-label">How it works</div>
+        <h2>Three steps to autonomy</h2>
+        <p class="section-sub">
+            From manual operations to full autopilot in days, not months.
+        </p>
+        <div class="steps">
+            <div class="step">
+                <div class="step-num">01</div>
+                <div>
+                    <h3>Define your strategy</h3>
+                    <p>Tell Simbiot what your company does, who it serves, and what winning looks like. That's your only job.</p>
+                </div>
+            </div>
+            <div class="step">
+                <div class="step-num">02</div>
+                <div>
+                    <h3>Deploy agents</h3>
+                    <p>AI agents spin up across your stack — finance, marketing, ops, support. They coordinate with each other, not you.</p>
+                </div>
+            </div>
+            <div class="step">
+                <div class="step-num">03</div>
+                <div>
+                    <h3>Steer, don't row</h3>
+                    <p>Review dashboards, adjust strategy, approve edge cases. The system runs. You decide where it goes.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Stats -->
+<section id="stats">
+    <div class="container">
+        <div style="text-align: center;">
+            <div class="section-label">Results</div>
+            <h2>Built for builders</h2>
+            <p class="section-sub" style="margin: 16px auto 64px;">
+                We run Simbiot on ourselves. Here's what autopilot looks like in practice.
+            </p>
+        </div>
+        <div class="stats-grid">
+            <div>
+                <div class="stat-num">97%</div>
+                <div class="stat-label">Ops automated</div>
+            </div>
+            <div>
+                <div class="stat-num">3x</div>
+                <div class="stat-label">Output per founder</div>
+            </div>
+            <div>
+                <div class="stat-num">24/7</div>
+                <div class="stat-label">Uptime</div>
+            </div>
+            <div>
+                <div class="stat-num">0</div>
+                <div class="stat-label">Middle managers</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA -->
+<section class="cta" id="cta">
+    <div class="cta-box">
+        <h2>Ready to stop rowing?</h2>
+        <p>Join the waitlist. We're onboarding teams who want to build companies that run themselves.</p>
+        <a href="mailto:hello@simbiot.ai?subject=Early Access" class="btn btn-primary" style="font-size: 1rem; padding: 14px 36px;">
+            Get Early Access →
+        </a>
+    </div>
+</section>
+
+<footer>
+    <p>© 2026 Simbiot. One person. One vision. Zero overhead.</p>
+</footer>
+
+</body>
+</html>
